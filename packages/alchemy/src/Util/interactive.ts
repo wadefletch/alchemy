@@ -55,6 +55,8 @@ const AGENT_ENV = [
   "JUNIE_SHIM_PATH",
   // aider
   "AIDER_MODEL",
+  // pi
+  "PI_CODING_AGENT",
   // cursor
   "CURSOR_AGENT",
 ] as const;
@@ -63,8 +65,6 @@ const isAgentEnv: Effect.Effect<boolean> = Effect.gen(function* () {
   for (const key of AGENT_ENV) {
     if (yield* envFlag(key)) return true;
   }
-  // pi
-  if (/\.pi[\\/]agent/.test((yield* optionalEnv("PATH")) ?? "")) return true;
   // devin
   return /devin/.test((yield* optionalEnv("EDITOR")) ?? "");
 });

@@ -8,6 +8,42 @@ import * as Stream from "effect/Stream";
 import { PlatformServices } from "@/Util/PlatformServices.ts";
 import { nodePath, nodeSupportsDevMode } from "../nodeProbe.ts";
 
+describe("CLI terminal detection", { tags: ["unit", "local"] }, () => {
+  const interactive = new URL("../../src/Util/interactive.ts", import.meta.url).href;
+  const probe = `
+    import * as Effect from "effect/Effect";
+    import { canPromptOnStdin, isNonInteractive } from ${JSON.stringify(interactive)};
+    const result = await Effect.runPromise(Effect.all([isNonInteractive, canPromptOnStdin]));
+    console.log(JSON.stringify(result));
+  `;
+
+  for (const { name, pi, expected } of [
+    { name: "allows prompts with Pi on PATH", pi: undefined, expected: [false, true] },
+    { name: "disables prompts inside Pi", pi: "true", expected: [true, false] },
+  ]) {
+    it.live.skipIf(process.platform === "win32")(name, () =>
+      Effect.promise(async () => {
+        let output = "";
+        const proc = Bun.spawn([process.execPath, "-e", probe], {
+          env: { PATH: "/home/user/.pi/agent/bin:/usr/bin", PI_CODING_AGENT: pi },
+          terminal: {
+            data(_terminal, bytes) {
+              output += Buffer.from(bytes).toString();
+            },
+          },
+          timeout: 5_000,
+        });
+        try {
+          expect(await proc.exited).toBe(0);
+          expect(output.trim()).toBe(JSON.stringify(expected));
+        } finally {
+          proc.terminal?.close();
+        }
+      }),
+    );
+  }
+});
+
 // Use the published bin layout but replace the entry with a real progress
 // render, so startup is exercised without credentials or cloud resources.
 const runPublishedLauncher = (nodeEnv: string | undefined, jsx?: string, runtime = "bun") =>
